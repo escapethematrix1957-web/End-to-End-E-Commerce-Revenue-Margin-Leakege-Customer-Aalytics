@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ecommerce Sales &amp; Profit Analytics Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-main">
+        <div>
+          <div class="eyebrow">Order-Level Business Analytics &bull; Currency Unspecified</div>
+          <h1>Ecommerce Sales &amp; Profit Dashboard</h1>
+        </div>
+        <div class="topbar-actions">
+          <div class="segmented" role="group" aria-label="Chart Engine Mode">
+            <button type="button" class="seg-btn active" data-chart-engine="interactive">Interactive Charts</button>
+            <button type="button" class="seg-btn" data-chart-engine="matplotlib">Matplotlib (Python)</button>
+          </div>
+          <div id="quality-badge" class="quality-badge" title="CSV parsing and validation summary">
+            Loading dataset...
+          </div>
+          <label class="btn btn-secondary btn-sm file-upload-btn" for="csv-file-input">
+            Load CSV
+          </label>
+          <input id="csv-file-input" type="file" accept=".csv,text/csv" hidden />
+        </div>
+      </div>
+      <div id="data-warning-banner" class="warning-banner" hidden></div>
+    </header>
+
+    <section class="filter-bar" aria-label="Dashboard Filters">
+      <div class="filter-bar-header">
+        <div class="filter-title-wrap">
+          <span class="filter-heading">Filters</span>
+          <span id="filtered-count-pill" class="count-pill">0 orders</span>
+        </div>
+        <div class="filter-header-actions">
+          <div class="preset-group" role="group" aria-label="Quick Date Presets">
+            <button type="button" class="preset-btn active" data-preset="all">All Dates</button>
+            <button type="button" class="preset-btn" data-preset="2024">2024</button>
+            <button type="button" class="preset-btn" data-preset="2025">2025</button>
+            <button type="button" class="preset-btn" data-preset="last90">Last 90 Days</button>
+          </div>
+          <button type="button" id="toggle-filters-mobile" class="btn btn-ghost btn-sm mobile-only">
+            Toggle Filters
+          </button>
+          <button type="button" id="reset-filters-btn" class="btn btn-outline btn-sm">
+            Reset Filters <span id="active-filter-badge" class="badge-count" hidden>0</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="filter-controls-grid" class="filter-grid">
+        <div class="filter-field">
+          <label for="filter-date-start">Start Date</label>
+          <input id="filter-date-start" type="date" />
+        </div>
+        <div class="filter-field">
+          <label for="filter-date-end">End Date</label>
+          <input id="filter-date-end" type="date" />
+        </div>
+        <div class="filter-field">
+          <label for="filter-region">Region</label>
+          <select id="filter-region">
+            <option value="ALL">All Regions</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filter-category">Category</label>
+          <select id="filter-category">
+            <option value="ALL">All Categories</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filter-segment">Customer Segment</label>
+          <select id="filter-segment">
+            <option value="ALL">All Segments</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filter-channel">Marketing Channel</label>
+          <select id="filter-channel">
+            <option value="ALL">All Channels</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="active-filter-chips" class="filter-chips" hidden></div>
+    </section>
+
+    <main class="dashboard-main">
+      <!-- Empty filter banner -->
+      <div id="global-empty-banner" class="global-empty-banner" hidden>
+        <div>
+          <strong>No orders match the current filter combination.</strong>
+          <span>Try broadening the date range or resetting active filters.</span>
+        </div>
+        <button type="button" id="empty-reset-btn" class="btn btn-primary btn-sm">Reset All Filters</button>
+      </div>
+
+      <!-- 5 KPI Cards -->
+      <section class="kpi-grid" aria-label="Key Performance Indicators">
+        <article class="kpi-card">
+          <div class="kpi-label">Total Sales <span class="unit-tag">units</span></div>
+          <div id="kpi-total-sales" class="kpi-value">—</div>
+          <div id="kpi-total-sales-sub" class="kpi-sub">Source column: total_sales</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Total Net Profit <span class="unit-tag">units</span></div>
+          <div id="kpi-total-profit" class="kpi-value">—</div>
+          <div id="kpi-total-profit-sub" class="kpi-sub">Observed margin: —</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Order Count</div>
+          <div id="kpi-order-count" class="kpi-value">—</div>
+          <div id="kpi-order-count-sub" class="kpi-sub">—</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Average Order Value <span class="unit-tag">units</span></div>
+          <div id="kpi-aov" class="kpi-value">—</div>
+          <div id="kpi-aov-sub" class="kpi-sub">Total sales &divide; filtered orders</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Avg Customer Rating</div>
+          <div id="kpi-avg-rating" class="kpi-value">—</div>
+          <div id="kpi-avg-rating-sub" class="kpi-sub">—</div>
+        </article>
+      </section>
+
+      <!-- Charts Grid -->
+      <section class="charts-grid" aria-label="Performance Visualizations">
+        <!-- Chart 1: Sales & Profit Over Time -->
+        <article class="chart-card span-12">
+          <div class="chart-header">
+            <div>
+              <h2>1. Sales &amp; Net Profit Over Time</h2>
+              <p class="chart-subtitle">Observed total_sales (bars) and net_profit (line) across order dates (currency unspecified).</p>
+            </div>
+            <div class="chart-controls">
+              <div class="segmented" role="group" aria-label="Time Granularity">
+                <button type="button" class="seg-btn" data-ts-gran="week">Weekly</button>
+                <button type="button" class="seg-btn active" data-ts-gran="month">Monthly</button>
+                <button type="button" class="seg-btn" data-ts-gran="quarter">Quarterly</button>
+              </div>
+              <div class="legend-inline">
+                <span class="leg-item"><i class="dot dot-sales"></i>Total Sales</span>
+                <span class="leg-item"><i class="dot dot-profit"></i>Net Profit</span>
+              </div>
+            </div>
+          </div>
+          <div id="chart-time-series" class="chart-body"></div>
+        </article>
+
+        <!-- Chart 2: Category & Subcategory -->
+        <article class="chart-card span-6">
+          <div class="chart-header">
+            <div>
+              <h2>2. Sales &amp; Profit by Product Category</h2>
+              <p class="chart-subtitle">Compare total_sales and net_profit across categories or drill into subcategories.</p>
+            </div>
+            <div class="chart-controls">
+              <div class="segmented" role="group" aria-label="Product Level">
+                <button type="button" class="seg-btn active" data-prod-level="category">Category</button>
+                <button type="button" class="seg-btn" data-prod-level="sub_category">Subcategory</button>
+              </div>
+              <div class="segmented" role="group" aria-label="Product Sort">
+                <button type="button" class="seg-btn active" data-prod-sort="sales">By Sales</button>
+                <button type="button" class="seg-btn" data-prod-sort="profit">By Profit</button>
+              </div>
+            </div>
+          </div>
+          <div class="legend-inline legend-top">
+            <span class="leg-item"><i class="dot dot-sales"></i>Total Sales</span>
+            <span class="leg-item"><i class="dot dot-profit"></i>Net Profit</span>
+            <span class="leg-item"><i class="dot dot-neg"></i>Negative Profit</span>
+          </div>
+          <div id="chart-product" class="chart-body chart-scroll-y"></div>
+        </article>
+
+        <!-- Chart 3: Region & City -->
+        <article class="chart-card span-6">
+          <div class="chart-header">
+            <div>
+              <h2>3. Sales &amp; Profit by Region or City</h2>
+              <p class="chart-subtitle">Geographic breakdown of total_sales and net_profit (currency unspecified).</p>
+            </div>
+            <div class="chart-controls">
+              <div class="segmented" role="group" aria-label="Geo Level">
+                <button type="button" class="seg-btn active" data-geo-level="region">Region</button>
+                <button type="button" class="seg-btn" data-geo-level="city">City</button>
+              </div>
+              <div class="segmented" role="group" aria-label="Geo Sort">
+                <button type="button" class="seg-btn active" data-geo-sort="sales">By Sales</button>
+                <button type="button" class="seg-btn" data-geo-sort="profit">By Profit</button>
+              </div>
+            </div>
+          </div>
+          <div class="legend-inline legend-top">
+            <span class="leg-item"><i class="dot dot-sales"></i>Total Sales</span>
+            <span class="leg-item"><i class="dot dot-profit"></i>Net Profit</span>
+          </div>
+          <div id="chart-geo" class="chart-body chart-scroll-y"></div>
+        </article>
+
+        <!-- Chart 4: Orders & Profit by Marketing Channel -->
+        <article class="chart-card span-6">
+          <div class="chart-header">
+            <div>
+              <h2>4. Orders &amp; Profit by Marketing Channel</h2>
+              <p class="chart-subtitle">Observed order count and net_profit associated with each acquisition channel (non-causal).</p>
+            </div>
+            <div class="legend-inline">
+              <span class="leg-item"><i class="dot dot-orders"></i>Order Count</span>
+              <span class="leg-item"><i class="dot dot-profit"></i>Net Profit</span>
+            </div>
+          </div>
+          <div id="chart-channel" class="chart-body"></div>
+        </article>
+
+        <!-- Chart 5: Sales, Profit & Avg Discount Rate by Customer Segment -->
+        <article class="chart-card span-6">
+          <div class="chart-header">
+            <div>
+              <h2>5. Performance &amp; Avg Discount by Segment</h2>
+              <p class="chart-subtitle">Observed sales, net profit, and mean discount rate (%) across customer segments.</p>
+            </div>
+            <div class="legend-inline">
+              <span class="leg-item"><i class="dot dot-sales"></i>Total Sales</span>
+              <span class="leg-item"><i class="dot dot-profit"></i>Net Profit</span>
+              <span class="leg-item"><i class="dot dot-discount"></i>Avg Discount %</span>
+            </div>
+          </div>
+          <div id="chart-segment" class="chart-body"></div>
+        </article>
+
+        <!-- Chart 6: Discount Rate vs Net Profit -->
+        <article class="chart-card span-6">
+          <div class="chart-header">
+            <div>
+              <h2>6. Discount Rate vs. Net Profit</h2>
+              <p class="chart-subtitle">Observed relationship between order discount rate (%) and net_profit (correlation only, not causal).</p>
+            </div>
+            <div class="chart-controls">
+              <div class="segmented" role="group" aria-label="Discount View">
+                <button type="button" class="seg-btn active" data-disc-view="scatter">Scatter + Mean</button>
+                <button type="button" class="seg-btn" data-disc-view="tiers">Tier Summary</button>
+              </div>
+            </div>
+          </div>
+          <div class="legend-inline legend-top">
+            <span class="leg-item"><i class="dot dot-profit"></i>Profit &gt; 0</span>
+            <span class="leg-item"><i class="dot dot-neg"></i>Profit &le; 0</span>
+            <span class="leg-item"><i class="dot dot-discount"></i>Mean Profit by Rate</span>
+          </div>
+          <div id="chart-discount-profit" class="chart-body"></div>
+          <div id="discount-summary-strip" class="insight-strip"></div>
+        </article>
+
+        <!-- Chart 7: Delivery Days & Customer Ratings -->
+        <article class="chart-card span-6">
+          <div class="chart-header">
+            <div>
+              <h2>7. Delivery Days &amp; Customer Ratings</h2>
+              <p class="chart-subtitle">Compare average delivery days and ratings by order status, region, or delivery duration.</p>
+            </div>
+            <div class="chart-controls">
+              <div class="segmented" role="group" aria-label="Delivery Comparison Mode">
+                <button type="button" class="seg-btn active" data-deliv-mode="status">By Status</button>
+                <button type="button" class="seg-btn" data-deliv-mode="region">By Region</button>
+                <button type="button" class="seg-btn" data-deliv-mode="days">By Delivery Days</button>
+              </div>
+            </div>
+          </div>
+          <div id="delivery-legend" class="legend-inline legend-top">
+            <span class="leg-item"><i class="dot dot-discount"></i>Avg Delivery Days</span>
+            <span class="leg-item"><i class="dot dot-rating"></i>Avg Rating (0–5)</span>
+          </div>
+          <div id="chart-delivery-rating" class="chart-body"></div>
+          <div id="delivery-summary-strip" class="insight-strip"></div>
+        </article>
+      </section>
+
+      <!-- Matplotlib Static Report Gallery (from src/generate_charts.py) -->
+      <section id="matplotlib-gallery" class="matplotlib-gallery" aria-label="Python Matplotlib Charts" hidden>
+        <div class="mpl-banner">
+          <div>
+            <strong>Python Matplotlib Charts (<code>src/generate_charts.py</code>)</strong>
+            <span>Displays high-DPI static PNG charts generated from the full dataset. Use <em>Interactive Charts</em> above for live cross-filtered charts.</span>
+          </div>
+          <button type="button" id="mpl-refresh-btn" class="btn btn-secondary btn-sm">Reload Images</button>
+        </div>
+        <div id="mpl-grid" class="charts-grid"></div>
+      </section>
+
+      <!-- Sortable Detail Table -->
+      <section class="table-card" aria-label="Order Detail Table">
+        <div class="table-header">
+          <div>
+            <h2>Order Detail Records</h2>
+            <p class="chart-subtitle">Click any column header to sort. Monetary columns use dataset units (currency unspecified); discount shown as percentage rate.</p>
+          </div>
+          <div class="table-toolbar">
+            <input
+              id="table-search"
+              type="search"
+              class="table-search"
+              placeholder="Search Order ID, Customer, City, Subcategory..."
+              aria-label="Search detail table"
+            />
+            <select id="table-page-size" class="page-size-select" aria-label="Rows per page">
+              <option value="25" selected>25 / page</option>
+              <option value="50">50 / page</option>
+              <option value="100">100 / page</option>
+            </select>
+            <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm">
+              Export Filtered CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="orders-table">
+            <thead>
+              <tr>
+                <th data-sort="order_date" tabindex="0" aria-sort="descending">Order Date <span class="sort-ind">▼</span></th>
+                <th data-sort="order_id" tabindex="0" aria-sort="none">Order ID <span class="sort-ind"></span></th>
+                <th data-sort="customer_segment" tabindex="0" aria-sort="none">Customer Segment <span class="sort-ind"></span></th>
+                <th data-sort="region" tabindex="0" aria-sort="none">Region <span class="sort-ind"></span></th>
+                <th data-sort="category" tabindex="0" aria-sort="none">Category <span class="sort-ind"></span></th>
+                <th data-sort="total_sales" class="num" tabindex="0" aria-sort="none">Sales <span class="sort-ind"></span></th>
+                <th data-sort="net_profit" class="num" tabindex="0" aria-sort="none">Profit <span class="sort-ind"></span></th>
+                <th data-sort="discount_rate" class="num" tabindex="0" aria-sort="none">Discount Rate <span class="sort-ind"></span></th>
+                <th data-sort="delivery_days" class="num" tabindex="0" aria-sort="none">Delivery Days <span class="sort-ind"></span></th>
+                <th data-sort="customer_rating" class="num" tabindex="0" aria-sort="none">Rating <span class="sort-ind"></span></th>
+                <th data-sort="order_status" tabindex="0" aria-sort="none">Order Status <span class="sort-ind"></span></th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-footer">
+          <div id="table-status" class="table-status">Showing 0 of 0 orders</div>
+          <div class="pagination">
+            <button type="button" id="page-prev" class="btn btn-outline btn-sm">Previous</button>
+            <span id="page-indicator" class="page-indicator">Page 1 of 1</span>
+            <button type="button" id="page-next" class="btn btn-outline btn-sm">Next</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <strong>Data &amp; Calculation Notes:</strong>
+      Sales and profit figures use the source <code>total_sales</code> and <code>net_profit</code> columns verbatim without recalculation.
+      Average Order Value is computed as <code>Total Sales &divide; Order Count</code> for the active filtered slice.
+      Currency is unspecified in the dataset, so monetary values are displayed without a currency symbol.
+      Relationships between discounts, marketing channels, delivery times, and outcomes reflect observed data patterns only and do not imply causation.
+    </footer>
+  </div>
+
+  <script src="data_bundle.js"></script>
+  <script src="data.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
